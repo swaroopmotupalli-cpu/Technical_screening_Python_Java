@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Assessment Report</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;700&family=Fira+Code&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; background: #f3f4f6; }
+        .score-card { transition: transform 0.2s; }
+        .score-card:hover { transform: translateY(-2px); }
+        pre { white-space: pre-wrap; word-wrap: break-word; }
+    </style>
+</head>
+<body class="p-8">
+
+    <div class="max-w-6xl mx-auto">
+        <div class="bg-white rounded-xl shadow-lg p-8 mb-8 border-l-8 border-blue-600">
+            <h1 class="text-3xl font-bold text-gray-800">📊 Candidate Assessment Report</h1>
+            <div class="flex gap-6 mt-4 text-sm font-semibold text-gray-600">
+                <span id="report-date">📅 Date: --</span>
+                <span id="report-time">⏳ Time Remaining: --</span>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-4 gap-6 mb-8">
+            <div class="bg-blue-600 text-white p-6 rounded-xl shadow-md text-center">
+                <div class="text-4xl font-bold" id="avg-score">--</div>
+                <div class="text-blue-100 text-sm mt-1">Final Score</div>
+            </div>
+            <div class="bg-white p-6 rounded-xl shadow-md text-center">
+                <div class="text-3xl font-bold text-green-600" id="total-passed">--</div>
+                <div class="text-gray-500 text-sm">Test Cases Passed</div>
+            </div>
+            <div class="bg-white p-6 rounded-xl shadow-md text-center">
+                <div class="text-3xl font-bold text-purple-600" id="logic-score">--</div>
+                <div class="text-gray-500 text-sm">Avg Logic Score</div>
+            </div>
+            <div class="bg-white p-6 rounded-xl shadow-md text-center">
+                <div class="text-3xl font-bold text-orange-600" id="efficiency-score">--</div>
+                <div class="text-gray-500 text-sm">Avg Efficiency</div>
+            </div>
+        </div>
+
+        <div id="reports-container" class="space-y-10">
+            <div class="text-center text-gray-500 py-10">Loading detailed reports...</div>
+        </div>
+        
+        <div class="mt-12 text-center pb-10">
+            <button onclick="window.location.href='index.html'" class="px-6 py-3 bg-gray-800 text-white rounded-lg hover:bg-gray-900 shadow-lg font-semibold">
+                ⬅ Back to Home
+            </button>
+        </div>
+    </div>
+
+    <script>
+document.addEventListener('DOMContentLoaded', () => {
+    // 1️⃣ Get stored report and candidate metadata
+    const rawReports = localStorage.getItem('finalAssessmentReport');
+    const candidateData = JSON.parse(localStorage.getItem('candidateMeta') || '{}');
+
+    if (!rawReports) {
+        document.getElementById('reports-container').innerHTML = '<div class="text-red-500 text-center font-bold">No report data found. Please complete the assessment.</div>';
+        return;
+    }
+
+    const parsed = JSON.parse(rawReports);
+    const reports = parsed.individual_reports || [];
+
+    // 2️⃣ Render header info
+    document.getElementById('report-date').textContent = `📅 Date: ${candidateData.date || new Date().toLocaleDateString()}`;
+    document.getElementById('report-time').textContent = `⏳ Time Remaining: ${candidateData.timeRemaining || 'N/A'}`;
+
+    // 3️⃣ Calculate averages
+    let totalScore = 0, totalLogic = 0, totalEfficiency = 0, totalPassedCases = 0, validReports = 0;
+
+    reports.forEach(r => {
+        const scores = r.quantitative_scores || {
+            final_score: 0,
+            breakdown: {
+                test_cases: { passed: 0, total: 0 },
+                ai_eval: { logic_score: 0, efficiency_score: 0, syntax_score: 0, robustness_score: 0 }
+            }
+        };
+        totalScore += scores.final_score || 0;
+        totalLogic += scores.breakdown.ai_eval.logic_score || 0;
+        totalEfficiency += scores.breakdown.ai_eval.efficiency_score || 0;
+        totalPassedCases += scores.breakdown.test_cases.passed || 0;
+        validReports++;
+    });
+
+    if (validReports > 0) {
+        document.getElementById('avg-score').textContent = (totalScore / validReports).toFixed(1);
+        document.getElementById('total-passed').textContent = totalPassedCases;
+        document.getElementById('logic-score').textContent = (totalLogic / validReports).toFixed(1) + "/10";
+        document.getElementById('efficiency-score').textContent = (totalEfficiency / validReports).toFixed(1) + "/10";
+    }
+
+    // 4️⃣ Render detailed reports
+    const container = document.getElementById('reports-container');
+    container.innerHTML = '';
+
+    const renderList = (items) => items && items.length > 0 ? items.map(i => `<li>${i}</li>`).join('') : '<li class="text-gray-400 italic">None</li>';
+
+    reports.forEach((report, index) => {
+        const meta = report.meta || {};
+        const scores = report.quantitative_scores || {
+            final_score: 0,
+            breakdown: {
+                test_cases: { passed: 0, total: 0 },
+                ai_eval: { logic_score: 0, efficiency_score: 0, syntax_score: 0, robustness_score: 0 }
+            }
+        };
+        const analysis = report.code_analysis || {
+            time_complexity: 'N/A',
+            space_complexity: 'N/A',
+            code_quality: 'No code analysis available',
+            corrected_code: '',
+            error_analysis: ''
+        };
+        const feedback = report.candidate_feedback || { strengths: [], weaknesses: [], improvements: [] };
+
+        const passed = scores.breakdown.test_cases.passed || 0;
+        const total = scores.breakdown.test_cases.total || 0;
+        const widthPercent = total > 0 ? (passed / total) * 100 : 0;
+
+        // Create a card container 
+        const cardDiv = document.createElement('div');
+        cardDiv.className = 'bg-white rounded-xl shadow-lg overflow-hidden border border-gray-200 mb-6'; 
+        // Escape user-written code
+        const userCode = meta.user_code || '';
+        const escapedUserCode = userCode.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+        // Escape optimized/corrected code
+        const optimizedCode = analysis.corrected_code || '';
+        const escapedOptimizedCode = optimizedCode.replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
+
+        const cardHtml = `
+            <div class="bg-white rounded-xl shadow-lg overflow-hidden border border-gray-200">
+                <div class="bg-gradient-to-r from-gray-50 to-white p-6 border-b border-gray-200 flex justify-between items-center">
+                    <div>
+                        <span class="text-xs font-bold text-blue-600 uppercase tracking-wider">Question ${index + 1}</span>
+                        <h2 class="text-xl font-bold text-gray-800 mt-1">${meta.question || 'Coding Challenge'}</h2>
+                    </div>
+                    <div class="text-right">
+                        <div class="text-4xl font-bold ${scores.final_score >= 70 ? 'text-green-600' : 'text-amber-500'}">${scores.final_score || 0}</div>
+                        <div class="text-xs text-gray-500 uppercase tracking-wide">Total Score</div>
+                    </div>
+                </div>
+
+                <div class="p-6 grid grid-cols-1 lg:grid-cols-2 gap-8">
+                    <div>
+                        <h3 class="font-bold text-gray-700 mb-4 flex items-center">
+                            📈 Performance & Complexity
+                        </h3>
+                        
+                        <div class="flex gap-4 mb-6">
+                            <div class="bg-blue-50 text-blue-800 px-4 py-2 rounded-lg text-sm border border-blue-100">
+                                <span class="block text-xs text-blue-500 font-bold uppercase">Time Complexity</span>
+                                <span class="font-mono font-bold text-lg">${analysis.time_complexity}</span>
+                            </div>
+                            <div class="bg-purple-50 text-purple-800 px-4 py-2 rounded-lg text-sm border border-purple-100">
+                                <span class="block text-xs text-purple-500 font-bold uppercase">Space Complexity</span>
+                                <span class="font-mono font-bold text-lg">${analysis.space_complexity}</span>
+                            </div>
+                        </div>
+
+                        <div class="space-y-4 text-sm">
+                            <div>
+                                <div class="flex justify-between mb-1">
+                                    <span class="text-gray-600">Test Cases Passed</span>
+                                    <span class="font-bold">${passed}/${total}</span>
+                                </div>
+                                <div class="w-full bg-gray-200 rounded-full h-2">
+                                    <div class="bg-green-500 h-2 rounded-full" style="width: ${widthPercent}%"></div>
+                                </div>
+                            </div>
+
+                            <div class="grid grid-cols-2 gap-4">
+                                <div class="bg-gray-50 p-3 rounded">
+                                    <div class="text-gray-500 text-xs uppercase">Logic</div>
+                                    <div class="font-bold text-lg text-gray-800">${scores.breakdown.ai_eval.logic_score || 0}/10</div>
+                                </div>
+                                <div class="bg-gray-50 p-3 rounded">
+                                    <div class="text-gray-500 text-xs uppercase">Efficiency</div>
+                                    <div class="font-bold text-lg text-gray-800">${scores.breakdown.ai_eval.efficiency_score || 0}/10</div>
+                                </div>
+                                <div class="bg-gray-50 p-3 rounded">
+                                    <div class="text-gray-500 text-xs uppercase">Code Quality</div>
+                                    <div class="font-bold text-lg text-gray-800">${scores.breakdown.ai_eval.syntax_score || 0}/15</div>
+                                </div>
+                                <div class="bg-gray-50 p-3 rounded">
+                                    <div class="text-gray-500 text-xs uppercase">Robustness</div>
+                                    <div class="font-bold text-lg text-gray-800">${scores.breakdown.ai_eval.robustness_score || 0}/5</div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="mt-6">
+                            <h4 class="font-bold text-sm text-gray-700 mb-2">Code Quality Review:</h4>
+                            <p class="text-sm text-gray-600 bg-gray-50 p-3 rounded border border-gray-200 leading-relaxed">
+                                ${analysis.code_quality || 'No code analysis available'}
+                            </p>
+                            ${analysis.error_analysis && analysis.error_analysis !== 'None' ? 
+                                `<div class="mt-3 text-sm text-red-700 bg-red-50 p-3 rounded border border-red-200">
+                                    <strong>⚠ Error Analysis:</strong> ${analysis.error_analysis}
+                                 </div>` : ''}
+                        </div>
+                    </div>
+
+                    <div class="flex flex-col h-full">
+                        <h3 class="font-bold text-gray-700 mb-4 flex items-center">
+                            🤖 AI Feedback
+                        </h3>
+
+                        <div class="grid grid-cols-1 gap-4 mb-6">
+                            <div class="bg-green-50 p-4 rounded-lg border border-green-100">
+                                <h4 class="text-xs font-bold text-green-700 uppercase mb-2">✅ Strengths</h4>
+                                <ul class="list-disc pl-4 text-sm text-green-800 space-y-1">
+                                    ${renderList(feedback.strengths)}
+                                </ul>
+                            </div>
+                            <div class="bg-amber-50 p-4 rounded-lg border border-amber-100">
+                                <h4 class="text-xs font-bold text-amber-700 uppercase mb-2">🚧 Weaknesses</h4>
+                                <ul class="list-disc pl-4 text-sm text-amber-800 space-y-1">
+                                    ${renderList(feedback.weaknesses)}
+                                </ul>
+                            </div>
+                            <div class="bg-blue-50 p-4 rounded-lg border border-blue-100">
+                                <h4 class="text-xs font-bold text-blue-700 uppercase mb-2">💡 Improvements</h4>
+                                <ul class="list-disc pl-4 text-sm text-blue-800 space-y-1">
+                                    ${renderList(feedback.improvements)}
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                    ${escapedUserCode.trim().length > 0 ? `
+                    <div class="bg-gray-800 p-6 border-t border-gray-700 mt-4">
+                        <h4 class="text-gray-300 text-xs font-bold uppercase tracking-widest mb-3">
+                            🧑‍💻 Candidate Submitted Code
+                        </h4>
+                        <pre class="font-mono text-sm text-blue-300 overflow-x-auto p-4 bg-black rounded-lg border border-gray-600 whitespace-pre-wrap">
+                    ${escapedUserCode}</pre>
+                    </div>
+                    ` : ''}
+
+                    ${escapedOptimizedCode.trim().length > 0 ? `
+                    <div class="bg-gray-900 p-6 border-t border-gray-800 mt-4">
+                        <h4 class="text-gray-400 text-xs font-bold uppercase tracking-widest mb-3">
+                            ✨ Optimized / Corrected Solution
+                        </h4>
+                        <pre class="font-mono text-sm text-green-400 overflow-x-auto p-4 bg-black rounded-lg border border-gray-700 whitespace-pre-wrap">
+                    ${escapedOptimizedCode.trim().length > 0 
+                    ? escapedOptimizedCode 
+                    : '// No optimized version generated for this question'}
+                        </pre>
+                    </div>
+                    ` : ''}
+            </div>
+            `;
+            cardDiv.innerHTML = cardHtml;
+            container.appendChild(cardDiv);
+
+    });
+});
+</script>
